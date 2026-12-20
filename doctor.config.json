@@ -1,0 +1,7 @@
+{
+  "alwaysLoaded": { "maxKiB": 24 },
+  "screens": {
+    "paths": ["src/embed/", "src/routes/embed.ts"],
+    "base": "origin/deployed"
+  }
+}

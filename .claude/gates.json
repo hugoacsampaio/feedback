@@ -1,0 +1,13 @@
+{
+  "$comment": "Gates opted in 2026-10-30 from this repo's own files. No deploy or release gate.",
+  "heavy": {
+    "commands": [
+      "\\b(?:npx\\s+)?vitest(?:\\s+run)?(?:\\s+(?:--?[\\w-]+(?:=\\S+)?(?:\\s+(?!-)[^\\s/.;&|<>]+(?=\\s|$|[;&|<>]))?|\"\"))*\\s*(?:$|[;&|)<>]|\\d?>|&>)",
+      "\\bnpm\\s+(?:run\\s+)?test\\b(?:\\s+--)?(?:\\s+(?:--?[\\w-]+(?:=\\S+)?(?:\\s+(?!-)[^\\s/.;&|<>]+(?=\\s|$|[;&|<>]))?|\"\"))*\\s*(?:$|[;&|)<>]|\\d?>|&>)",
+      "\\bnpm run (?:check|deploy)(?![:\\w])"
+    ]
+  },
+  "agents": {},
+  "closeWords": {},
+  "planCheck": {}
+}

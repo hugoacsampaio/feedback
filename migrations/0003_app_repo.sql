@@ -1,0 +1,19 @@
+-- Where an app's work is tracked, so a report can become an issue in the right
+-- place without anybody remembering which app belongs to which repository.
+--
+-- There are two travel apps already — `example-app` and `example-guides` —
+-- and they file into different repositories. Anything that hardcodes one of
+-- them is wrong the day the other one gets a report, so the mapping is data in
+-- the registry rather than a branch in a script.
+--
+-- NULLABLE on purpose, and that is the whole compatibility story: this is a
+-- zero-backfill migration, the existing two rows take NULL, and an app with no
+-- repository registered simply cannot be filed from the CLI and says so. The
+-- old Worker keeps working against the new schema because it never selects this
+-- column, so applying this before deploying is safe in both directions — see
+-- TODO.md, "Deploying a schema change".
+--
+-- Format is `owner/name`, validated in `src/lib/apps.ts` rather than here: a
+-- CHECK constraint cannot say why it refused, and the person typing it into
+-- `npm run register` is the one who needs the sentence.
+ALTER TABLE apps ADD COLUMN repo TEXT;

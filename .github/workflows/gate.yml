@@ -1,0 +1,89 @@
+# This repo
+# has no browser suite, so a push runs the whole `npm run check`, and no
+# nightly run is needed: the push already ran everything. A push of only
+# *.md or docs/ runs nothing. The engines.node assertion is this repo's own.
+#
+# <!-- template-version: 2026-11-04 -->
+#
+# `check:ci` is the local twin of this file. It runs the `npm run` steps
+# below in the same order. Run it before a push. `check-ci-twin.mjs`
+# fails the gate when the two lists differ, so a
+# step added here is added there. A change of text only runs the repo's
+# text checks, not this gate.
+#
+# Checks only. Never deploy from here: `npm run deploy` needs Cloudflare
+# credentials, and this workflow is given none.
+
+name: gate
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**/*.md', 'docs/**']
+  # `push` fires on the default branch only, so a feature branch bills nothing
+  # until its PR opens and then one run per push. Open the PR when the branch
+  # is ready.
+  pull_request:
+  workflow_dispatch:
+
+# The default token is read/write on everything the repo has. A gate reads the
+# tree and nothing else, so a compromised dependency running inside any step
+# below cannot push, open a release or rewrite a workflow. Set at the top so a
+# job added later inherits the floor rather than the default.
+permissions:
+  contents: read
+
+# A newer push replaces the run of the older one on the same branch.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # Pinned by commit SHA, tag in the comment. `@v5` is a branch its owner
+      # moves, so the action that ran this gate last week is not necessarily the
+      # one running it today. `.github/dependabot.yml` is what raises these — a
+      # pin with nothing to move it holds a known-bad action just as faithfully.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Needed by any check that reads git history. The doctor's D12 dates
+          # front matter against each file's last commit; at the default depth
+          # of 1 it would either accuse every file or examine none, and both
+          # look like a result. The doctor is outside the gate today, so
+          # nothing in CI reads history yet; the depth is set for when one does.
+          fetch-depth: 0
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '26'
+          cache: npm
+
+      - run: npm ci
+
+      # The Node major above is a second copy of what `engines.node` already
+      # declares, and two copies drift. This is the assertion that makes the
+      # drift loud: the gate would otherwise run on whatever Node CI happened
+      # to resolve, and most of it would pass.
+      - name: Node must satisfy engines.node
+        run: |
+          node -e '
+            const pkg = JSON.parse(require("node:fs").readFileSync("package.json", "utf8"));
+            const declared = pkg.engines && pkg.engines.node;
+            if (!declared) {
+              console.error("package.json declares no engines.node — this assertion has nothing to check");
+              process.exit(1);
+            }
+            const floor = Number(String(declared).match(/(\d+)/)[1]);
+            const major = Number(process.versions.node.split(".")[0]);
+            if (major < floor) {
+              console.error(`node ${process.versions.node} is below engines.node ${declared}`);
+              process.exit(1);
+            }
+            console.log(`node ${process.versions.node} satisfies engines.node ${declared}`);
+          '
+
+      - name: The gate — the same command a human types locally
+        run: npm run check

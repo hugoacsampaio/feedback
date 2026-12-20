@@ -1,0 +1,15 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm run typecheck)",
+      "Bash(npm run lint)",
+      "Bash(npm run test)",
+      "Bash(npm run test:watch)",
+      "Bash(npm run check)",
+      "Bash(npm run check:deps)",
+      "Bash(npm run dev)",
+      "Bash(npm run check:embed)",
+      "Bash(npm run check:toolchain)"
+    ]
+  }
+}

@@ -1,0 +1,103 @@
+# The alert channel. Polls the counts, keeps one issue in step, and that issue
+# is what reaches a phone through GitHub's own notifications.
+#
+# WHY THIS IS A SEPARATE FILE FROM gate.yml. The gate exists to run `npm run
+# check` and nothing else, and it is given no secrets on purpose. This workflow
+# needs a token and writes to the issue tracker. Folding the two together would
+# put a credential and a write permission into the job whose whole value is that
+# it has neither.
+#
+# WHAT IT IS ALLOWED TO READ. `GET /reports/summary`, which returns counts, and
+# never the route that returns whole reports. Actions logs outlive the run and I
+# cannot delete them, so nothing anybody typed is ever fetched into this runner.
+# `test/notify.test.ts` asserts that against the script's source.
+#
+# THE FAILURE THIS FILE CANNOT PREVENT, so it is written down instead: GitHub
+# disables a scheduled workflow after 60 days with no commits to the default
+# branch. A quiet repo therefore stops alerting, and it stops SILENTLY — the
+# workflow simply never runs again. GitHub emails the repo owner when it does
+# this. If feedback ever seems to have gone quiet for weeks, check the Actions
+# tab before believing it.
+
+name: alert
+
+on:
+  schedule:
+    # Every fifteen minutes: bugs, the lane that interrupts. GitHub's scheduler
+    # is approximate and can run late under load; this is a doorbell, not a
+    # pager, and "within the hour" is the promise it can actually keep.
+    - cron: '*/15 * * * *'
+    # Mondays, 08:00 UTC: the round-up of everything that did not interrupt.
+    - cron: '0 8 * * 1'
+  # So the whole thing can be exercised on demand rather than by waiting a
+  # quarter of an hour to find out whether it works.
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'urgent (bugs only) or digest (the weekly round-up)'
+        type: choice
+        options: [urgent, digest]
+        default: urgent
+
+# Writes issues, reads nothing else. Stated rather than defaulted, so a step
+# that later wants more has to ask for it in a diff.
+permissions:
+  contents: read
+  issues: write
+
+# Two runs overlapping would read the same issue body and could comment twice,
+# so they are serialised. QUEUED, never cancelled — and that distinction is the
+# whole point of this block.
+#
+# At 08:00 on a Monday both crons match and GitHub fires two runs. Cancelling
+# one of them loses whatever that run was going to say: if the digest run
+# cancelled an urgent run whose lane had just grown, the body would still be
+# rewritten with the new count, so the NEXT poll compares against the higher
+# marker and never announces the bug at all. A missed push, permanently, from a
+# collision that happens every week.
+#
+# Queued, both run in turn. The second reads the marker the first just wrote and
+# decides `update`, so serialising is also what makes double-commenting
+# impossible — the same property cancelling was reached for, without the loss.
+# Raised by code-reviewer, 2026-09-13.
+concurrency:
+  group: feedback-alert
+  cancel-in-progress: false
+
+jobs:
+  alert:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '26'
+          cache: npm
+
+      # The poller imports from `scripts/lib/` and `src/lib/`, all first-party,
+      # so nothing here needs the dependency tree. `--ignore-scripts` keeps a
+      # compromised transitive package from running anything in a job that holds
+      # a token — this job never builds or tests, so no install script is wanted.
+      - run: npm ci --ignore-scripts
+
+      - name: Poll the counts and keep the issue in step
+        env:
+          # A repo VARIABLE, not a secret: it is the service hostname, which is
+          # not a credential. It is kept out of the committed file so a copy of
+          # this repo can point at its own deployment.
+          FEEDBACK_URL: ${{ vars.FEEDBACK_URL }}
+          FEEDBACK_TOKEN: ${{ secrets.FEEDBACK_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # The weekly cron is the only thing that produces a digest. A manual
+          # run says so for itself; anything else is the urgent lane.
+          #
+          # Through `env:` rather than interpolated into the `run:` line, which
+          # is the shape that stops workflow injection. `mode` is a `choice`, so
+          # GitHub constrains it to the two options — and `scripts/notify.ts`
+          # treats anything that is not exactly "digest" as the urgent lane, so
+          # a value that got past both is inert rather than interesting.
+          ALERT_MODE: >-
+            ${{ github.event.schedule == '0 8 * * 1' && 'digest'
+                || github.event.inputs.mode || 'urgent' }}
+        run: node scripts/notify.ts

@@ -1,0 +1,41 @@
+<!doctype html>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Feedback embed — local host page</title>
+<style>
+  body {
+    margin: 0 auto;
+    padding: 2rem 1rem 6rem;
+    max-width: 34rem;
+    font:
+      1rem/1.6 system-ui,
+      sans-serif;
+  }
+  /* Deliberately loud, to prove the shadow root keeps the host app's CSS out. */
+  button {
+    all: unset;
+    color: red;
+    font-size: 3rem;
+  }
+</style>
+
+<!--
+  A stand-in for a host app, for the browser walkthrough in step 4. It names
+  localhost and a throwaway app id and nothing else: no real deployment's hostname
+  belongs in this repo, the same rule that kept the app registry out of the
+  migration.
+
+  Serve it on :8000 and the Worker on :8787:
+
+    npx wrangler dev
+    python3 -m http.server 8000 -d test/fixtures
+-->
+
+<h1>A page that is not this service</h1>
+<p>
+  The button in the corner is injected by one script tag. Everything else here is the host app: its
+  own styles, its own markup, no backend at all.
+</p>
+<button>Host app button, styled by the host app</button>
+
+<script src="http://localhost:8787/embed.js" data-app="demo" data-build="demo-1" defer></script>

@@ -1,0 +1,61 @@
+{
+  "name": "feedback",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "dev": "wrangler dev",
+    "build:embed": "node scripts/build-embed.ts",
+    "check:embed": "node scripts/check-embed.ts",
+    "check:toolchain": "node scripts/check-toolchain.ts",
+    "cf-typegen": "wrangler types",
+    "pretypecheck": "npm run cf-typegen && npm run build:embed",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p src/embed/tsconfig.json",
+    "lint": "eslint . && prettier --check .",
+    "pretest": "npm run build:embed",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "bugs": "node scripts/bugs.ts",
+    "nag": "node scripts/nag.ts",
+    "register": "node scripts/register-app.ts",
+    "deploy": "git diff --quiet HEAD || { echo \"Commit first: the deployed branch records HEAD.\"; exit 1; }; npm run check && wrangler deploy && npm run mark-deployed",
+    "mark-deployed": "git fetch . HEAD:deployed && git push origin deployed && git ls-remote origin deployed",
+    "check": "node scripts/check-private.selftest.mjs && node scripts/check-private.mjs && node scripts/check-ci-twin.selftest.mjs && node scripts/check-ci-twin.mjs && node scripts/doctor.selftest.mjs && node scripts/check-undeployed-screens.selftest.mjs && npm run check:toolchain && npm run typecheck && npm run lint && npm run test && npm run check:embed && npm run check:deps",
+    "check:ci": "npm run check",
+    "check:deps": "npm audit --audit-level=high",
+    "doctor": "node scripts/doctor.mjs",
+    "check:lane": "npm run check"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-pool-workers": "^0.23.0",
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.5.1",
+    "esbuild": "^0.28.2",
+    "eslint": "^10.10.0",
+    "globals": "^17.12.0",
+    "prettier": "^3.9.6",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.70.0",
+    "vitest": "^4.1.10",
+    "wrangler": "^4.130.0"
+  },
+  "allowScripts": {
+    "esbuild": true,
+    "fsevents": true,
+    "workerd": true
+  },
+  "overrides": {
+    "@cloudflare/vitest-pool-workers": {
+      "wrangler": "$wrangler",
+      "zod": "^4.6.6",
+      "miniflare": {
+        "ws": "^8.23.1",
+        "sharp": "^0.35.6",
+        "undici": "^7.30.2"
+      }
+    }
+  }
+}

@@ -1,0 +1,23 @@
+node_modules/
+dist/
+.wrangler/
+
+# Local secrets — never commit these. The bearer token that reads every report
+# from every app lives here.
+.dev.vars
+.env
+.env.*
+!.env.example
+
+# Reports exported for triage. They carry page URLs and whatever people typed,
+# which for a travel app means booking references and addresses.
+exports/
+*.reports.json
+
+.DS_Store
+.vscode/
+.idea/
+
+# Generated from wrangler.jsonc by `wrangler types`, which `pretypecheck` runs.
+# Committing it means a stale copy can disagree with the config it came from.
+worker-configuration.d.ts

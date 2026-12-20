@@ -1,0 +1,62 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "feedback",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-08-20",
+
+  // On, and this is the line to reread before adding a log statement. Cloudflare's
+  // own observability is first-party, not the third-party logging PROMPT.md
+  // forbids — but it captures request URLs and anything the Worker prints. Report
+  // bodies, emails and page URLs therefore travel in POST bodies only, never in a
+  // query string, and `src/` is lint-blocked from calling console at all.
+  "observability": {
+    "enabled": true,
+  },
+
+  // The workers.dev hostname is the whole point here: the embed is loaded from it
+  // by every host app. Preview URLs are a second public surface with nothing to
+  // gain from it — off explicitly rather than defaulted on.
+  "workers_dev": true,
+  "preview_urls": false,
+
+  // `database_id` is real as of the deploy on 2026-08-22, and it stays on
+  // purpose: the deploy needs it, and public Cloudflare projects commonly commit
+  // it. It is not an account id — it addresses a database, and it is useless
+  // without credentials. Anyone deploying their own copy replaces it with the id
+  // that `wrangler d1 create` prints.
+  //
+  // Tests never read it: the vitest pool runs its own local D1, so the schema
+  // and the queries were exercised for real long before this line was filled in.
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "feedback",
+      "database_id": "d5c68c06-6109-4ab1-908b-d8b424ffef9e",
+      "migrations_dir": "migrations",
+    },
+  ],
+
+  // The whole of the spam defence on a public POST endpoint, keyed per app and
+  // per IP. `period` accepts only 10 or 60 — checked against the installed
+  // config schema, which enumerates exactly those two — so "20 an hour" is not
+  // expressible and this stops bursts rather than a slow drip. 5/min is still
+  // 7,200 a day from one address; Turnstile stays the escalation PROMPT.md
+  // describes rather than the opening move, in front of a button a non-technical
+  // person is trying to press.
+  //
+  // `namespace_id` is a local identifier for the counter, not an account id —
+  // nothing about my Cloudflare account is in this file.
+  "ratelimits": [
+    {
+      "name": "RATE_LIMIT",
+      "namespace_id": "1001",
+      "simple": { "limit": 5, "period": 60 },
+    },
+  ],
+
+  // Deliberately absent: `account_id` and any Access configuration. The account
+  // ID is inferred from the logged-in account or supplied as
+  // CLOUDFLARE_ACCOUNT_ID — it is never committed.
+  // This Worker must NOT sit behind Access: the whole design is a cross-origin
+  // POST from an app that is.
+}

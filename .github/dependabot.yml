@@ -1,0 +1,32 @@
+# With version updates off,
+# no repo-specific ignore entry is needed.
+#
+# <!-- template-version: 2026-10-29 -->
+#
+# Security updates only. A limit of 0 stops version-update pull requests.
+# Security updates are a repository setting (Settings → Code security), keep
+# opening their own pull requests, and this limit does not affect them. They
+# also move the SHA pins in `.github/workflows/`. Turn the setting on, because
+# this file cannot.
+#
+# If CI reads a secret, copy it to Settings → Secrets and variables →
+# Dependabot under the same name. A Dependabot run cannot read Actions secrets.
+
+version: 2
+
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 0
+    commit-message:
+      prefix: deps
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 0
+    commit-message:
+      prefix: ci

@@ -1,0 +1,24 @@
+{
+  // The embed runs in someone else's browser, not in workerd. It gets DOM types
+  // and no Workers types at all, so that a Worker-only global (`caches`, `crypto
+  // .randomUUID` on the Cloudflare runtime, `env`) cannot be referenced here by
+  // accident and fail only once the script is on a real page.
+  "include": ["**/*.ts"],
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": [],
+
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "skipLibCheck": true
+  }
+}
